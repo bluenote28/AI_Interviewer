@@ -1,0 +1,141 @@
+@model AiInterviewer.Models.ConversationState
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-LN+7fdVzj6u52u30Kp6M/trliBMCMKTyK833zpbD+pXdCLuTusPj697FH4R/5mcr" crossorigin="anonymous">
+    <link rel="stylesheet" href="~/css/styles.css">
+    <script src="~/js/typing.js"></script>
+    <title>AI Interviewer</title>
+</head>
+    <body>
+        <div class="page-header">
+          <h1>@Model.Header</h1>
+        </div>
+
+        <div class="interview-section" id="interview-section">
+            <div class="card-container">
+            <div class="card intro">
+             <div class="card-body">
+                @Model.Introduction
+             </div>
+            </div>
+        </div>
+
+        @for (var i = 0; i < Model.Conversation.Prompts.Count; i++)
+        {
+                <div class="card-container">
+                    <div class="card prompt">
+                        <div class="card-body">
+                            @Model.Conversation.Prompts[i]
+                        </div>
+                    </div>
+                </div>
+
+                @if (i == Model.Conversation.Prompts.Count - 1)
+                {
+                    <div class="card-container">
+                        <div class="card answer">
+                            <div class="card-body">
+                                <span id="lastanswer">@Model.Conversation.Answers[i]</span>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="card-container">
+                        <div class="card answer">
+                            <div class="card-body">
+                                @Model.Conversation.Answers[i]
+                            </div>
+                        </div>
+                    </div>
+                }
+        }
+        </div>
+
+        <div class="conversation-input">
+            <form id="chat-form" onsubmit="return false;">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="userprompt" name="userprompt" aria-describedby="userinputbox" autocomplete="off">
+                    <input type="submit" value="submit" id="submit-btn" onclick="handleSubmit()">
+                    <span id="loading-indicator" style="display:none; margin-left:10px;">
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                        Waiting for response...
+                    </span>
+                </div>
+            </form>
+        </div>
+</body>
+</html>
+
+<script>
+    window.onload = function() {
+        const el = document.getElementById('lastanswer');
+        if (el) {
+            const text = el.innerText;
+            el.innerText = '';
+            typeWriter(el, text);
+        }
+    };
+
+    async function handleSubmit() {
+        const input = document.getElementById('userprompt');
+        const prompt = input.value.trim();
+        if (!prompt) return;
+
+        const submitBtn = document.getElementById('submit-btn');
+        const loading = document.getElementById('loading-indicator');
+        const section = document.getElementById('interview-section');
+
+        input.disabled = true;
+        submitBtn.disabled = true;
+        loading.style.display = 'inline';
+
+        const promptCard = document.createElement('div');
+        promptCard.className = 'card-container';
+        promptCard.innerHTML = `<div class="card prompt"><div class="card-body">${escapeHtml(prompt)}</div></div>`;
+        section.appendChild(promptCard);
+        input.value = '';
+
+        const answerSpan = document.createElement('span');
+        const answerCard = document.createElement('div');
+        answerCard.className = 'card-container';
+        answerCard.innerHTML = `<div class="card answer"><div class="card-body"></div></div>`;
+        answerCard.querySelector('.card-body').appendChild(answerSpan);
+        section.appendChild(answerCard);
+        answerCard.scrollIntoView({ behavior: 'smooth' });
+
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt })
+            });
+            const data = await res.json();
+
+            if (data.error) {
+                answerSpan.innerText = 'Error: ' + data.error;
+            } else {
+                typeWriter(answerSpan, data.answer);
+            }
+        } catch (err) {
+            answerSpan.innerText = 'Error: Could not reach the server.';
+        }
+
+        loading.style.display = 'none';
+        submitBtn.disabled = false;
+        input.disabled = false;
+        input.focus();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.appendChild(document.createTextNode(text));
+        return div.innerHTML;
+    }
+</script>

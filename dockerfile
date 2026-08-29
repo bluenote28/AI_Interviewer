@@ -1,18 +1,14 @@
-FROM python:3.13-slim
-
-WORKDIR /app
-
-COPY requirements.txt requirements.txt
-
-RUN pip install -r requirements.txt
-
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
 COPY . .
+RUN dotnet restore
+RUN dotnet publish -c Release -o /app/publish
 
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY --from=build /app/publish .
 EXPOSE 5001
-
-ENV FLASK_APP=app.py
-
+ENV ASPNETCORE_URLS=http://+:5001
 ARG GEMINI_API_KEY
 ENV GEMINI_API_KEY=$GEMINI_API_KEY
-
-CMD ["python3", "main.py"]
+ENTRYPOINT ["dotnet", "AiInterviewer.dll"]
